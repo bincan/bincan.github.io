@@ -519,3 +519,106 @@ html[data-theme="dark"] .pill[data-status="rest"] { background: #122b1d; color: 
     transition-duration: .001ms !important;
   }
 }
+
+/* ── 시트 동기화 ─────────────────────────────────── */
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.sync-btn { position: relative; }
+.sync-dot {
+  position: absolute; top: 7px; right: 8px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #35b26a; box-shadow: 0 0 0 2px var(--card);
+}
+
+.todo-due { background: #fff1e2; color: #a55a00; }
+html[data-theme="dark"] .todo-due { background: #33230f; color: #ffbd70; }
+
+.todo-note {
+  font-size: 12.5px; line-height: 1.45; color: var(--ink-3);
+  margin-top: 3px;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* 시트 메모 카드 */
+.sheet-memos { display: flex; flex-direction: column; gap: 10px; }
+.sheet-memo {
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--card-2); padding: 11px 12px;
+  animation: fade .22s ease;
+}
+.sheet-memo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sheet-memo-head h3 { font-size: 13.5px; font-weight: 800; }
+.sheet-memo-head .btn-ghost { padding: 5px 11px; font-size: 11.5px; }
+.sheet-memo-body {
+  margin-top: 7px; max-height: 210px; overflow: auto;
+  font-size: 13px; line-height: 1.55; color: var(--ink-2);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* 설정 모달 */
+body.modal-open { overflow: hidden; }
+.modal {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: rgba(20, 12, 46, .42);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: pop .18s ease;
+}
+.modal[hidden] { display: none; }
+
+.modal-card {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  display: flex; flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 30px 70px -30px rgba(20, 10, 50, .55);
+  overflow: hidden;
+}
+.modal-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 16px 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.modal-head h2 { font-size: 17px; font-weight: 800; }
+.modal-close { width: 34px; height: 34px; font-size: 14px; box-shadow: none; }
+.modal-body { padding: 14px 16px 18px; overflow: auto; -webkit-overflow-scrolling: touch; }
+
+.sync-label { display: block; font-size: 12.5px; font-weight: 800; color: var(--ink-2); margin-bottom: 6px; }
+.sync-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.sync-actions .btn-primary { min-height: 42px; padding: 0 15px; }
+.sync-result { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--purple-deep); word-break: break-word; }
+.sync-result.bad { color: #d53f60; }
+
+.setup { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.setup summary {
+  cursor: pointer; font-size: 13px; font-weight: 800; color: var(--ink);
+  list-style: none; display: flex; align-items: center; gap: 6px;
+}
+.setup summary::-webkit-details-marker { display: none; }
+.setup summary::before { content: "▸"; color: var(--purple-deep); font-size: 11px; }
+.setup[open] summary::before { content: "▾"; }
+.steps { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.steps li { margin-bottom: 6px; }
+.steps code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px; background: var(--purple-soft); color: var(--purple-deep);
+  padding: 1px 5px; border-radius: 5px;
+}
+.code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+.code-head .btn-ghost { padding: 6px 12px; font-size: 11.5px; }
+.code {
+  margin: 8px 0 0; max-height: 260px; overflow: auto;
+  background: var(--card-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 11px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px; line-height: 1.5; color: var(--ink-2);
+  white-space: pre; -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 420px) {
+  .sync-actions .btn-primary, .sync-actions .btn-ghost { flex: 1 1 auto; text-align: center; }
+}

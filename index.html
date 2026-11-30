@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png" />
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" />
-<link rel="stylesheet" href="styles.css?v=6" />
+<link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
 <a class="skip" href="#board">현황판으로 바로가기</a>
@@ -30,6 +30,10 @@
     </div>
   </div>
   <div class="topbar-actions">
+    <button id="syncBtn" class="icon-btn sync-btn" type="button" aria-haspopup="dialog" aria-label="구글 시트 동기화 설정" title="구글 시트 동기화">
+      <span class="ico" aria-hidden="true">⇅</span>
+      <span class="sync-dot" id="syncDot" aria-hidden="true" hidden></span>
+    </button>
     <button id="themeToggle" class="icon-btn" type="button" aria-label="다크 모드로 전환" title="테마 전환">
       <span class="ico ico-moon" aria-hidden="true">◐</span>
     </button>
@@ -174,16 +178,76 @@
         <input type="file" id="importFile" accept="application/json,.json" hidden />
       </div>
     </section>
+
+    <!-- 구글 시트 메모 -->
+    <section class="panel" id="sheetMemoPanel" aria-labelledby="sheetMemoTitle" hidden>
+      <div class="panel-head">
+        <div>
+          <h2 id="sheetMemoTitle">구글 시트 메모</h2>
+          <p class="panel-sub" id="sheetMemoSub">시트에서 불러온 메모</p>
+        </div>
+        <button class="btn-ghost" type="button" id="sheetMemoSync">새로고침</button>
+      </div>
+      <div class="sheet-memos" id="sheetMemoList"></div>
+    </section>
   </div>
 
   <footer class="foot">
-    <p>피클 비서실 · 세르지오 — 이 페이지의 일정·할 일·메모는 이 브라우저에만 저장됩니다.</p>
-    <p class="tiny">아이폰: 공유 → “홈 화면에 추가” 하면 앱처럼 열립니다.</p>
+    <p>피클 비서실 · 세르지오 — 일정·할 일·메모는 이 브라우저에 저장됩니다.</p>
+    <p class="tiny">시트 동기화를 켜면 내 구글 시트와 주고받을 수 있어요. 아이폰은 공유 → “홈 화면에 추가”.</p>
   </footer>
 </main>
 
+<!-- ── 구글 시트 동기화 설정 ─────────────────────────── -->
+<div class="modal" id="syncModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="syncTitle">구글 시트 동기화</h2>
+        <p class="panel-sub" id="syncStatus">아직 연결되지 않았어요</p>
+      </div>
+      <button class="icon-btn modal-close" type="button" id="syncClose" aria-label="닫기">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <label class="sync-label" for="syncUrl">웹 앱 주소 (Google Apps Script 배포 URL)</label>
+      <input id="syncUrl" class="field" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" />
+      <p class="tiny">주소는 이 브라우저(localStorage)에만 저장되고, 공개 페이지·코드에는 남지 않습니다.</p>
+
+      <div class="sync-actions">
+        <button class="btn-primary" type="button" id="syncSave">주소 저장</button>
+        <button class="btn-primary" type="button" id="syncNow">지금 동기화</button>
+      </div>
+      <div class="sync-actions">
+        <button class="btn-ghost" type="button" id="syncPull">시트에서 불러오기</button>
+        <button class="btn-ghost" type="button" id="syncPush">시트로 보내기</button>
+        <button class="btn-ghost danger" type="button" id="syncForget">연결 해제</button>
+      </div>
+      <p class="sync-result" id="syncResult" role="status" aria-live="polite"></p>
+
+      <details class="setup" id="syncSetup">
+        <summary>처음 한 번만: 설정 방법 (약 3분)</summary>
+        <ol class="steps">
+          <li>시트(<b>피클 비서실 작업함</b>)를 열고 주소창에서 <code>/d/</code> 와 <code>/edit</code> 사이의 긴 값을 복사해 두세요. 그게 <b>SHEET_ID</b> 입니다.</li>
+          <li><b>script.google.com</b> → <b>새 프로젝트</b>를 열고, 아래 코드를 붙여넣은 뒤 <code>SHEET_ID</code> 자리에 방금 값을 넣고 저장하세요.</li>
+          <li><b>배포</b> → <b>새 배포</b> → 유형 <b>웹 앱</b>, 실행 <b>나</b>, 액세스 <b>모든 사용자</b>로 배포하세요.</li>
+          <li>나온 <b>웹 앱 주소</b>(…/exec)를 위 칸에 붙여넣고 <b>주소 저장</b> → <b>지금 동기화</b>를 누르면 끝이에요.</li>
+        </ol>
+        <div class="code-head">
+          <span>Apps Script 예시 코드</span>
+          <button class="btn-ghost" type="button" id="codeCopy">코드 복사</button>
+        </div>
+        <pre class="code" id="setupCode" tabindex="0"></pre>
+        <p class="tiny">코드를 다시 배포했을 때는 <b>배포 관리</b>에서 기존 배포를 <b>수정</b>해 같은 주소를 유지하세요. 시트는 계속 비공개로 남고, 이 주소를 아는 사람만 시트 내용을 읽고 쓸 수 있습니다.</p>
+      </details>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=7" defer></script>
+<script src="sync-core.js?v=1" defer></script>
+<script src="sync-setup.js?v=1" defer></script>
+<script src="app.js?v=8" defer></script>
 </body>
 </html>

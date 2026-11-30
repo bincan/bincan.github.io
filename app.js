@@ -78,13 +78,20 @@
     return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
   function defaultState() {
     return {
       todos: [
-        { id: uid(), text: '오늘 일정 브리핑 확인하기', time: '', done: false },
-        { id: uid(), text: '물 2L 마시기', time: '', done: false }
+        { id: uid(), text: '오늘 일정 브리핑 확인하기', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '' },
+        { id: uid(), text: '물 2L 마시기', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '' }
       ],
       memo: '',
+      memoUpdatedAt: '',
+      syncedMemos: [],
+      deletedIds: [],
       theme: 'light',
       status: 'idle',
       room: 'work'
@@ -101,6 +108,9 @@
       return {
         todos: Array.isArray(saved.todos) ? saved.todos.filter(validTodo).map(normalizeTodo) : base.todos,
         memo: typeof saved.memo === 'string' ? saved.memo : '',
+        memoUpdatedAt: typeof saved.memoUpdatedAt === 'string' ? saved.memoUpdatedAt : '',
+        syncedMemos: Array.isArray(saved.syncedMemos) ? saved.syncedMemos.filter(validMemo).map(normalizeMemo) : [],
+        deletedIds: Array.isArray(saved.deletedIds) ? saved.deletedIds.filter(isId).slice(-200) : [],
         theme: saved.theme === 'dark' ? 'dark' : 'light',
         status: STATUS[saved.status] ? saved.status : 'idle',
         room: ROOMS[saved.room] ? saved.room : 'work'
@@ -108,6 +118,10 @@
     } catch (e) {
       return base;
     }
+  }
+
+  function isId(v) {
+    return typeof v === 'string' && v.length > 0;
   }
 
   function validTodo(t) {
@@ -119,7 +133,23 @@
       id: typeof t.id === 'string' && t.id ? t.id : uid(),
       text: String(t.text).slice(0, 120),
       time: typeof t.time === 'string' && /^\d{2}:\d{2}$/.test(t.time) ? t.time : '',
-      done: !!t.done
+      due: typeof t.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '',
+      timeRaw: typeof t.timeRaw === 'string' ? t.timeRaw.slice(0, 60) : '',
+      note: typeof t.note === 'string' ? t.note.slice(0, 2000) : '',
+      done: !!t.done,
+      updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : ''
+    };
+  }
+
+  function validMemo(m) {
+    return m && typeof m.key === 'string' && m.key;
+  }
+
+  function normalizeMemo(m) {
+    return {
+      key: String(m.key).slice(0, 120),
+      content: typeof m.content === 'string' ? m.content : '',
+      updatedAt: typeof m.updatedAt === 'string' ? m.updatedAt : ''
     };
   }
 
@@ -315,6 +345,15 @@
     return ampm + ' ' + hh + ':' + m;
   }
 
+  function formatDue(due) {
+    if (!due) return '';
+    var p = due.split('-');
+    if (p.length !== 3) return due;
+    var now = new Date();
+    if (parseInt(p[0], 10) === now.getFullYear()) return parseInt(p[1], 10) + '/' + parseInt(p[2], 10);
+    return p[0].slice(2) + '.' + p[1] + '.' + p[2];
+  }
+
   function renderTodos() {
     todoList.innerHTML = '';
 
@@ -333,6 +372,12 @@
       main.className = 'todo-main';
       var text = document.createElement('span');
       text.className = 'todo-text';
+      if (item.due) {
+        var due = document.createElement('span');
+        due.className = 'todo-time todo-due';
+        due.textContent = formatDue(item.due);
+        text.appendChild(due);
+      }
       if (item.time) {
         var time = document.createElement('span');
         time.className = 'todo-time';
@@ -341,6 +386,12 @@
       }
       text.appendChild(document.createTextNode(item.text));
       main.appendChild(text);
+      if (item.note) {
+        var note = document.createElement('p');
+        note.className = 'todo-note';
+        note.textContent = item.note;
+        main.appendChild(note);
+      }
 
       var del = document.createElement('button');
       del.type = 'button';
@@ -367,7 +418,9 @@
     var text = addText.value.trim();
     if (!text) { addText.focus(); return; }
     var timeVal = /^\d{2}:\d{2}$/.test(addTime.value) ? addTime.value : '';
-    state.todos.push({ id: uid(), text: text, time: timeVal, done: false });
+    state.todos.push({
+      id: uid(), text: text, time: timeVal, due: '', timeRaw: '', note: '', done: false, updatedAt: nowIso()
+    });
     addText.value = '';
     addTime.value = '';
     save();
@@ -383,10 +436,12 @@
 
     if (e.target.classList.contains('todo-check')) {
       item.done = e.target.checked;
+      item.updatedAt = nowIso();
       save();
       renderTodos();
     } else if (e.target.closest('.todo-del')) {
       state.todos = state.todos.filter(function (t) { return t.id !== item.id; });
+      state.deletedIds = (state.deletedIds || []).concat(item.id).slice(-200);
       save();
       renderTodos();
     }
@@ -465,6 +520,7 @@
 
   memo.addEventListener('input', function () {
     state.memo = memo.value;
+    state.memoUpdatedAt = nowIso();
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
       save();
@@ -517,6 +573,9 @@
         state = {
           todos: data.todos.filter(validTodo).map(normalizeTodo),
           memo: typeof data.memo === 'string' ? data.memo : '',
+          memoUpdatedAt: typeof data.memoUpdatedAt === 'string' ? data.memoUpdatedAt : '',
+          syncedMemos: Array.isArray(data.syncedMemos) ? data.syncedMemos.filter(validMemo).map(normalizeMemo) : [],
+          deletedIds: Array.isArray(data.deletedIds) ? data.deletedIds.filter(isId).slice(-200) : [],
           theme: data.theme === 'dark' ? 'dark' : 'light',
           status: STATUS[data.status] ? data.status : 'idle',
           room: ROOMS[data.room] ? data.room : 'work'
@@ -525,6 +584,7 @@
         memo.value = state.memo;
         applyTheme(state.theme);
         renderTodos();
+        renderSync();
         setStatus(state.status);
         placeCharacter(state.room, false);
         toast('백업을 불러왔어요');
@@ -548,8 +608,368 @@
     applyTheme(state.theme);
     setStatus('idle');
     placeCharacter(state.room, false);
+    renderSync();
     toast('처음 상태로 되돌렸어요');
   });
+
+  /* ── 구글 시트 동기화 ────────────────────────────── */
+  var SYNC_KEY = 'pickleOffice.sync.v1';
+  var Core = window.PickleSync || null;
+  var SAMPLE_TEXTS = ['오늘 일정 브리핑 확인하기', '물 2L 마시기'];
+
+  var syncBtn = $('#syncBtn');
+  var syncDot = $('#syncDot');
+  var syncModal = $('#syncModal');
+  var syncUrl = $('#syncUrl');
+  var syncStatusEl = $('#syncStatus');
+  var syncResult = $('#syncResult');
+  var setupCode = $('#setupCode');
+  var syncBusy = false;
+  var syncCfg = loadSync();
+
+  function loadSync() {
+    var base = { url: '', lastSync: '', lastResult: '' };
+    try {
+      var raw = localStorage.getItem(SYNC_KEY);
+      if (!raw) return base;
+      var saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return base;
+      return {
+        url: Core ? Core.normalizeUrl(saved.url) : '',
+        lastSync: typeof saved.lastSync === 'string' ? saved.lastSync : '',
+        lastResult: typeof saved.lastResult === 'string' ? saved.lastResult : ''
+      };
+    } catch (e) {
+      return base;
+    }
+  }
+
+  function saveSync() {
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (e) {}
+  }
+
+  function syncStatusText() {
+    if (!syncCfg.url) return '아직 연결되지 않았어요 · 아래 설정 방법을 따라 하면 3분이면 돼요';
+    var when = Core ? Core.formatStamp(syncCfg.lastSync) : '';
+    return when ? '연결됨 · 마지막 동기화 ' + when : '연결됨 · 아직 동기화한 적은 없어요';
+  }
+
+  function setSyncResult(text, bad) {
+    if (!syncResult) return;
+    syncResult.textContent = text || '';
+    syncResult.className = 'sync-result' + (bad ? ' bad' : '');
+  }
+
+  function renderSync() {
+    if (syncDot) syncDot.hidden = !syncCfg.url;
+    if (syncStatusEl) syncStatusEl.textContent = syncStatusText();
+    if (syncUrl && document.activeElement !== syncUrl) syncUrl.value = syncCfg.url;
+    renderSheetMemos();
+  }
+
+  function openSyncModal() {
+    if (!syncModal) return;
+    syncModal.hidden = false;
+    document.body.classList.add('modal-open');
+    if (setupCode && !setupCode.textContent) setupCode.textContent = window.PICKLE_SETUP_CODE || '';
+    if (!syncCfg.url) {
+      var setup = $('#syncSetup');
+      if (setup) setup.open = true;
+    }
+    renderSync();
+    setSyncResult(syncCfg.lastResult ? '최근 기록 · ' + syncCfg.lastResult : '');
+  }
+
+  function closeSyncModal() {
+    if (!syncModal || syncModal.hidden) return;
+    syncModal.hidden = true;
+    document.body.classList.remove('modal-open');
+    if (syncBtn) syncBtn.focus();
+  }
+
+  if (syncBtn) syncBtn.addEventListener('click', openSyncModal);
+  if ($('#syncClose')) $('#syncClose').addEventListener('click', closeSyncModal);
+  if (syncModal) {
+    syncModal.addEventListener('click', function (e) {
+      if (e.target === syncModal) closeSyncModal();
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeSyncModal();
+  });
+
+  if ($('#codeCopy')) {
+    $('#codeCopy').addEventListener('click', function () {
+      var code = setupCode ? setupCode.textContent : '';
+      copyText(code).then(function (ok) {
+        toast(ok ? 'Apps Script 코드를 복사했어요' : '복사가 막혀 있어요. 코드를 길게 눌러 복사해 주세요');
+      });
+    });
+  }
+
+  if ($('#syncSave')) {
+    $('#syncSave').addEventListener('click', function () {
+      var u = Core ? Core.normalizeUrl(syncUrl ? syncUrl.value : '') : '';
+      if (!u) {
+        setSyncResult('https:// 로 시작하는 웹 앱 주소를 넣어 주세요', true);
+        if (syncUrl) syncUrl.focus();
+        return;
+      }
+      syncCfg.url = u;
+      saveSync();
+      renderSync();
+      var hint = Core.looksLikeAppsScript(u)
+        ? '주소를 저장했어요. 이제 “지금 동기화”를 눌러 보세요.'
+        : '주소를 저장했어요. Apps Script 배포 주소(…/exec)가 맞는지 한 번 확인해 주세요.';
+      setSyncResult(hint);
+      toast(hint);
+    });
+  }
+
+  if ($('#syncForget')) {
+    $('#syncForget').addEventListener('click', function () {
+      if (!syncCfg.url) { setSyncResult('연결된 주소가 없어요', true); return; }
+      if (!confirm('이 브라우저에서 시트 연결을 해제할까요? 구글 시트 자체는 그대로 남습니다.')) return;
+      syncCfg = { url: '', lastSync: '', lastResult: '' };
+      saveSync();
+      state.syncedMemos = [];
+      save();
+      setSyncResult('연결을 해제했어요');
+      renderSync();
+    });
+  }
+
+  if ($('#syncNow')) $('#syncNow').addEventListener('click', function () { runSync('now'); });
+  if ($('#syncPull')) $('#syncPull').addEventListener('click', function () { runSync('pull'); });
+  if ($('#syncPush')) $('#syncPush').addEventListener('click', function () { runSync('push'); });
+  if ($('#sheetMemoSync')) {
+    $('#sheetMemoSync').addEventListener('click', function () {
+      if (!syncCfg.url) { openSyncModal(); return; }
+      runSync('pull');
+    });
+  }
+
+  function requireConnection() {
+    if (!syncCfg.url) {
+      var setup = $('#syncSetup');
+      if (setup) setup.open = true;
+      setSyncResult('먼저 웹 앱 주소를 저장해 주세요 (아래 설정 방법 참고)', true);
+      return false;
+    }
+    return true;
+  }
+
+  /* Apps Script 웹 앱은 CORS 사전 요청을 받지 못하므로 GET 으로만 주고받고,
+     fetch 가 막히면 JSONP 로 한 번 더 시도합니다. */
+  function requestJson(url) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+        jsonp(url).then(resolve, function () { reject(new Error('시간이 초과됐어요')); });
+      }, 15000);
+
+      function done(ok, val) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (ok) resolve(val);
+        else reject(val);
+      }
+
+      function fallback() {
+        jsonp(url).then(function (v) { done(true, v); }, function (e) { done(false, e); });
+      }
+
+      if (!window.fetch) { fallback(); return; }
+
+      fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        redirect: 'follow',
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (res) {
+        return res.text();
+      }).then(function (text) {
+        done(true, text);
+      }).catch(function () {
+        fallback();
+      });
+    });
+  }
+
+  function jsonp(url) {
+    return new Promise(function (resolve, reject) {
+      var name = '__pickleSyncCb' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+      var script = document.createElement('script');
+      var timer = setTimeout(function () { cleanup(); reject(new Error('연결할 수 없어요')); }, 15000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[name]; } catch (e) { window[name] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+
+      window[name] = function (data) {
+        cleanup();
+        resolve(typeof data === 'string' ? data : JSON.stringify(data));
+      };
+      script.onerror = function () { cleanup(); reject(new Error('연결할 수 없어요')); };
+      script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + name;
+      document.body.appendChild(script);
+    });
+  }
+
+  function pullOnce() {
+    return requestJson(Core.buildUrl(syncCfg.url, 'pull')).then(function (raw) {
+      var env = Core.parseEnvelope(raw);
+      if (!env.ok) throw new Error(env.error);
+
+      var remote = (env.envelope.todos || []).map(Core.remoteTodo).filter(Boolean);
+      var merged = Core.mergeTodos(state.todos, remote, state.deletedIds);
+      var memoPick = Core.pickMemos(env.envelope.memos, state.memo, state.memoUpdatedAt);
+
+      state.todos = merged.todos;
+      state.syncedMemos = memoPick.others;
+      state.memo = memoPick.memo;
+      state.memoUpdatedAt = memoPick.memoUpdatedAt;
+      memo.value = state.memo;
+      save();
+      renderTodos();
+
+      return { added: merged.added, updated: merged.updated, memos: memoPick.others.length };
+    });
+  }
+
+  function pushOnce() {
+    var now = nowIso();
+    var list = state.todos.filter(function (t) {
+      return SAMPLE_TEXTS.indexOf(t.text) < 0 || !!t.updatedAt;
+    });
+    var payload = {
+      todos: Core.pushTodos(list, now, state.deletedIds),
+      memos: Core.pushMemos(state.memo, now)
+    };
+    var url = Core.buildUrl(syncCfg.url, 'push', payload);
+
+    if (url.length > 7500) {
+      return Promise.reject(new Error('한 번에 보낼 수 있는 양을 넘었어요. 퀵 메모장을 조금 줄여 주세요.'));
+    }
+
+    return requestJson(url).then(function (raw) {
+      var env = Core.parseEnvelope(raw);
+      if (!env.ok) throw new Error(env.error);
+      return {
+        todos: Number(env.envelope.writtenTodos) || 0,
+        memos: Number(env.envelope.writtenMemos) || 0
+      };
+    });
+  }
+
+  function friendlyError(err) {
+    var msg = err && err.message ? String(err.message) : '알 수 없는 오류';
+    if (/Failed to fetch|NetworkError|Load failed|연결할 수 없|시간이 초과/i.test(msg)) {
+      return '시트에 연결하지 못했어요. 주소가 맞는지, 배포 액세스가 “모든 사용자”인지 확인해 주세요.';
+    }
+    if (/한 번에 보낼 수 있는 양/.test(msg)) return msg;
+    return '동기화 실패 · ' + msg;
+  }
+
+  function runSync(kind) {
+    if (!Core) { setSyncResult('동기화 모듈을 불러오지 못했어요', true); return; }
+    if (syncBusy) return;
+    if (!requireConnection()) return;
+
+    syncBusy = true;
+    setSyncResult('시트와 이야기하는 중…');
+
+    var job;
+    if (kind === 'pull') {
+      job = pullOnce().then(function (r) {
+        return '시트에서 받았어요 · 새 할 일 ' + r.added + '개, 갱신 ' + r.updated + '개, 메모 ' + r.memos + '개';
+      });
+    } else if (kind === 'push') {
+      job = pushOnce().then(function (r) {
+        return '시트로 보냈어요 · 할 일 ' + r.todos + '개' + (r.memos ? ', 메모 ' + r.memos + '개' : '');
+      });
+    } else {
+      job = pullOnce().then(function (r) {
+        var got = '받음 · 새 ' + r.added + ' / 갱신 ' + r.updated + ' / 메모 ' + r.memos;
+        return pushOnce().then(function (p) {
+          return '동기화 완료 · ' + got + ' | 보냄 · 할 일 ' + p.todos + '개' + (p.memos ? ', 메모 ' + p.memos + '개' : '');
+        });
+      });
+    }
+
+    job.then(function (msg) {
+      syncCfg.lastSync = nowIso();
+      syncCfg.lastResult = msg + ' · ' + Core.formatStamp(syncCfg.lastSync);
+      saveSync();
+      setSyncResult(msg);
+      toast(msg);
+      renderSync();
+    }).catch(function (err) {
+      var text = friendlyError(err);
+      setSyncResult(text, true);
+      syncCfg.lastResult = text;
+      saveSync();
+      toast(text);
+    }).then(function () {
+      syncBusy = false;
+    });
+  }
+
+  function renderSheetMemos() {
+    var panel = $('#sheetMemoPanel');
+    var list = $('#sheetMemoList');
+    if (!panel || !list) return;
+
+    var memos = state.syncedMemos || [];
+    list.innerHTML = '';
+    if (!memos.length) { panel.hidden = true; return; }
+
+    panel.hidden = false;
+    var sub = $('#sheetMemoSub');
+    if (sub) {
+      var when = Core ? Core.formatStamp(syncCfg.lastSync) : '';
+      sub.textContent = memos.length + '개' + (when ? ' · ' + when + ' 불러옴' : ' · 시트에서 불러온 메모');
+    }
+
+    memos.forEach(function (m) {
+      var card = document.createElement('article');
+      card.className = 'sheet-memo';
+
+      var head = document.createElement('div');
+      head.className = 'sheet-memo-head';
+
+      var key = document.createElement('h3');
+      key.textContent = m.key;
+
+      var copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'btn-ghost';
+      copy.textContent = '복사';
+      copy.addEventListener('click', function () {
+        copyText(m.content).then(function (ok) {
+          toast(ok ? '메모를 복사했어요' : '복사가 막혀 있어요. 길게 눌러 복사해 주세요');
+        });
+      });
+
+      head.appendChild(key);
+      head.appendChild(copy);
+
+      var body = document.createElement('div');
+      body.className = 'sheet-memo-body';
+      body.textContent = m.content;
+
+      card.appendChild(head);
+      card.appendChild(body);
+      list.appendChild(card);
+    });
+  }
 
   /* ── 토스트 ──────────────────────────────────────── */
   var toastTimer = null;
@@ -598,6 +1018,7 @@
   applyTheme(state.theme);
   renderToday();
   renderTodos();
+  renderSync();
   setStatus(state.status);
   placeCharacter(state.room, false);
   if (state.status === 'idle' || state.status === 'focus' || state.status === 'rest') {

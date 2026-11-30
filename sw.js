@@ -1,11 +1,13 @@
 /* 피클 비서실 서비스 워커
    네트워크를 먼저 시도하고(최신 파일 반영), 실패하면 캐시로 엽니다(오프라인 지원). */
-const CACHE = 'pickle-office-v3';
+const CACHE = 'pickle-office-v4';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './sync-core.js',
+  './sync-setup.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

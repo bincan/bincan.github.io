@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>sync-core.js 테스트 · 피클 비서실</title>
+<style>
+  body { font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+         background: #f4f2fb; color: #1d1a2b; margin: 0; padding: 20px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  #sum { font-weight: 800; margin-bottom: 14px; }
+  #sum.ok { color: #1f7a45; }
+  #sum.ng { color: #d53f60; }
+  ol { padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  li.ok::marker { color: #35b26a; }
+  li.ng { color: #d53f60; font-weight: 700; }
+  pre { background: #fff; border: 1px solid #e7e3f5; border-radius: 10px;
+        padding: 10px; overflow: auto; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>sync-core.js 테스트</h1>
+<p id="sum">실행 중…</p>
+<ol id="log"></ol>
+<pre id="detail" hidden></pre>
+
+<script src="../sync-core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.PickleSync;
+  var log = document.getElementById('log');
+  var sum = document.getElementById('sum');
+  var detail = document.getElementById('detail');
+  var pass = 0, fail = 0;
+
+  function eq(actual, expected, msg) {
+    var a = JSON.stringify(actual), b = JSON.stringify(expected);
+    if (a !== b) throw new Error((msg || 'eq') + ' — 기대 ' + b + ' / 실제 ' + a);
+  }
+  function ok(actual, msg) {
+    if (!actual) throw new Error(msg || 'true 여야 합니다');
+  }
+  function test(name, fn) {
+    var li = document.createElement('li');
+    try {
+      fn();
+      li.className = 'ok';
+      li.textContent = name;
+      pass++;
+    } catch (err) {
+      li.className = 'ng';
+      li.textContent = name + ' — ' + (err && err.message ? err.message : err);
+      detail.hidden = false;
+      detail.textContent += name + '\n' + (err && err.stack ? err.stack : '') + '\n\n';
+      fail++;
+    }
+    log.appendChild(li);
+  }
+
+  test('normalizeUrl 은 http(s) 절대 주소만 받는다', function () {
+    eq(S.normalizeUrl(' https://script.google.com/macros/s/A/exec '), 'https://script.google.com/macros/s/A/exec');
+    eq(S.normalizeUrl('script.google.com/macros/s/A/exec'), '');
+    eq(S.normalizeUrl(''), '');
+    eq(S.normalizeUrl('https://a b.com'), '');
+    eq(S.normalizeUrl(null), '');
+    eq(S.looksLikeAppsScript('https://script.google.com/macros/s/A/exec'), true);
+    eq(S.looksLikeAppsScript('https://example.com/x'), false);
+  });
+
+  test('splitWhen 은 날짜·시각·자유 문자열을 나눈다', function () {
+    eq(S.splitWhen('2026-12-31'), { due: '2026-12-31', time: '', raw: '' });
+    eq(S.splitWhen('2026-12-31 9:05'), { due: '2026-12-31', time: '09:05', raw: '' });
+    eq(S.splitWhen('2026/1/5'), { due: '2026-01-05', time: '', raw: '' });
+    eq(S.splitWhen('9:05'), { due: '', time: '09:05', raw: '' });
+    eq(S.splitWhen('연말까지'), { due: '', time: '', raw: '연말까지' });
+    eq(S.splitWhen(''), { due: '', time: '', raw: '' });
+  });
+
+  test('joinWhen 은 화면 항목을 시트 time 칸으로 되돌린다', function () {
+    eq(S.joinWhen({ due: '2026-12-31', time: '' }), '2026-12-31');
+    eq(S.joinWhen({ due: '2026-12-31', time: '09:05' }), '2026-12-31 09:05');
+    eq(S.joinWhen({ due: '', time: '09:05' }), '09:05');
+    eq(S.joinWhen({ due: '', time: '', timeRaw: '연말까지' }), '연말까지');
+    eq(S.joinWhen({}), '');
+  });
+
+  test('remoteTodo 는 시트 행을 화면 항목으로 바꾼다', function () {
+    var t = S.remoteTodo({
+      id: 'ka-mileage-okj-2027',
+      title: '예시 할 일 제목 (12/31 만료)',
+      time: '2026-12-31',
+      done: 'FALSE',
+      note: '예시 메모 내용',
+      updated_at: '2026-11-30T12:42:00+09:00'
+    });
+    eq(t.id, 'ka-mileage-okj-2027');
+    eq(t.due, '2026-12-31');
+    eq(t.time, '');
+    eq(t.done, false);
+    eq(t.updatedAt, '2026-11-30T12:42:00+09:00');
+
+    eq(S.remoteTodo({ id: 'x', title: '끝난 일', done: 'TRUE' }).done, true);
+    ok(S.remoteTodo({ title: '아이디 없는 행', time: '09:05' }).id.indexOf('row-') === 0, 'id 가 없으면 만들어야 합니다');
+    eq(S.remoteTodo({ id: 'y', title: '' }), null);
+    eq(S.remoteTodo(null), null);
+  });
+
+  test('mergeTodos 는 새 행을 더하고 최신 쪽을 남긴다', function () {
+    var local = [
+      { id: 'a', text: '로컬 항목', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '2026-11-30T10:00:00Z' },
+      { id: 'b', text: '로컬이 더 새로운 항목', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '2026-11-30T12:00:00Z' },
+      { id: 'c', text: '로컬이 오래된 항목', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '2026-11-30T08:00:00Z' }
+    ];
+    var remote = [
+      { id: 'a', text: '시트 항목', time: '2026-12-31', due: '2026-12-31', timeRaw: '', note: '', done: true, updatedAt: '2026-11-30T11:00:00Z' },
+      { id: 'b', text: '시트가 오래된 항목', time: '', due: '', timeRaw: '', note: '', done: true, updatedAt: '2026-11-30T09:00:00Z' },
+      { id: 'c', text: '시트가 새로운 항목', time: '', due: '', timeRaw: '', note: '', done: true, updatedAt: '2026-11-30T13:00:00Z' },
+      { id: 'd', text: '시트에만 있는 항목', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '2026-11-30T09:00:00Z' },
+      { id: 'gone', text: '내가 지운 항목', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '2026-11-30T09:00:00Z' }
+    ];
+    var r = S.mergeTodos(local, remote, ['gone']);
+    var byId = {};
+    r.todos.forEach(function (t) { byId[t.id] = t; });
+
+    eq(r.todos.length, 4, '지운 항목은 되살아나지 않아야 합니다');
+    eq(byId.a.text, '시트 항목');
+    eq(byId.a.done, true);
+    eq(byId.b.text, '로컬이 더 새로운 항목');
+    eq(byId.b.done, false);
+    eq(byId.c.text, '시트가 새로운 항목');
+    eq(byId.d.text, '시트에만 있는 항목');
+    eq(r.added, 1);
+    eq(r.updated, 2);
+    eq(byId.gone, undefined);
+  });
+
+  test('pushTodos 는 시트 행 모양으로 만들고 지운 항목은 뺀다', function () {
+    var rows = S.pushTodos([
+      { id: 'a', text: '예시 할 일', time: '', due: '2026-12-31', timeRaw: '', note: '예시 메모', done: false, updatedAt: '2026-11-30T12:42:00+09:00' },
+      { id: 'b', text: '지운 항목', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '' },
+      { id: 'c', text: '  ', time: '', due: '', timeRaw: '', note: '', done: false, updatedAt: '' },
+      { id: 'd', text: '시각만 있는 항목', time: '09:05', due: '', timeRaw: '', note: '', done: true, updatedAt: '' }
+    ], '2026-11-30T13:00:00Z', ['b']);
+
+    eq(rows.length, 2);
+    eq(rows[0], {
+      id: 'a', title: '예시 할 일', time: '2026-12-31', done: false,
+      note: '예시 메모', updated_at: '2026-11-30T12:42:00+09:00'
+    });
+    eq(rows[1].id, 'd');
+    eq(rows[1].time, '09:05');
+    eq(rows[1].done, true);
+    eq(rows[1].updated_at, '2026-11-30T13:00:00Z');
+  });
+
+  test('메모는 비서실 메모 행만 주고받고 나머지는 읽기 전용으로 나눈다', function () {
+    var remote = [
+      { key: '비서실 메모', content: '시트 쪽 메모', updated_at: '2026-11-30T11:00:00Z' },
+      { key: '예시 정리 노트', content: '정리 본문', updated_at: '2026-11-30T12:42:00+09:00' },
+      { key: '', content: '키 없음', updated_at: '' }
+    ];
+
+    var picked = S.pickMemos(remote, '', '');
+    eq(picked.memo, '시트 쪽 메모');
+    eq(picked.others.length, 1);
+    eq(picked.others[0].key, '예시 정리 노트');
+
+    eq(S.pickMemos(remote, '내가 쓴 최신 메모', '2026-11-30T12:00:00Z').memo, '내가 쓴 최신 메모');
+    eq(S.pickMemos(remote, '내가 쓴 메모', '2026-11-30T09:00:00Z').memo, '시트 쪽 메모');
+
+    eq(S.pushMemos('', '2026-11-30T13:00:00Z'), []);
+    eq(S.pushMemos('퀵 메모', '2026-11-30T13:00:00Z'), [
+      { key: '비서실 메모', content: '퀵 메모', updated_at: '2026-11-30T13:00:00Z' }
+    ]);
+  });
+
+  test('buildUrl 은 GET 주소만 만들고 payload 를 감싼다', function () {
+    var base = 'https://script.google.com/macros/s/ABC/exec';
+    eq(S.buildUrl(base, 'pull'), base + '?action=pull');
+    eq(S.buildUrl('', 'pull'), '');
+
+    var payload = { todos: [{ id: 'a', title: '제목 & 기호 = 1' }], memos: [] };
+    var url = new URL(S.buildUrl(base, 'push', payload));
+    eq(url.searchParams.get('action'), 'push');
+    eq(JSON.parse(url.searchParams.get('payload')), payload);
+
+    var withQuery = new URL(S.buildUrl('https://x.dev/exec?token=1', 'pull'));
+    eq(withQuery.searchParams.get('token'), '1');
+    eq(withQuery.searchParams.get('action'), 'pull');
+  });
+
+  test('parseEnvelope 는 정상·오류·깨진 응답을 구분한다', function () {
+    var good = S.parseEnvelope('{"ok":true,"todos":[],"memos":[]}');
+    eq(good.ok, true);
+    eq(good.envelope.todos, []);
+
+    eq(S.parseEnvelope({ ok: true, todos: [{ id: 'a' }] }).ok, true);
+
+    var bad = S.parseEnvelope('{"ok":false,"error":"SHEET_ID 를 채워 주세요"}');
+    eq(bad.ok, false);
+    eq(bad.error, 'SHEET_ID 를 채워 주세요');
+
+    eq(S.parseEnvelope('<html>로그인</html>').ok, false);
+    eq(S.parseEnvelope('').ok, false);
+    eq(S.parseEnvelope('null').ok, false);
+  });
+
+  sum.className = fail ? 'ng' : 'ok';
+  sum.textContent = fail ? fail + '개 실패 / ' + pass + '개 통과' : '테스트 ' + pass + '개 모두 통과';
+})();
+</script>
+</body>
+</html>
