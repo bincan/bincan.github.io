@@ -184,8 +184,9 @@
     if (!animate) sergio.classList.add('no-anim');
     var planRect = plan.getBoundingClientRect();
     var rect = roomEl.getBoundingClientRect();
-    var x = rect.right - planRect.left - 28;
-    var y = rect.bottom - planRect.top - 18;
+    var narrow = window.innerWidth <= 640;
+    var x = rect.right - planRect.left - (narrow ? 24 : 28);
+    var y = rect.bottom - planRect.top - (narrow ? 14 : 18);
     sergio.style.left = x + 'px';
     sergio.style.top = y + 'px';
     if (!animate) {

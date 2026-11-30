@@ -494,6 +494,18 @@ html[data-theme="dark"] .pill[data-status="rest"] { background: #122b1d; color: 
   to { opacity: 1; transform: none; }
 }
 
+/* ── 좁은 화면 보정 ─────────────────────────────── */
+@media (max-width: 640px) {
+  .room { min-height: 118px; padding: 11px 11px 9px; }
+  .room-name { font-size: 13.5px; }
+  .room-meta { font-size: 11px; }
+  .room-ico { width: 27px; height: 27px; margin-bottom: 3px; }
+  .room-ico svg { width: 16px; height: 16px; }
+  .sergio { width: 48px; height: 48px; }
+  .bubble { max-width: 212px; font-size: 12.2px; padding: 8px 11px; }
+  .plan-foot .hint { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .001ms !important;
