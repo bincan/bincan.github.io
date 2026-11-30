@@ -41,7 +41,7 @@
     if (!u) return '';
     if (!/^https?:\/\//i.test(u)) return '';
     if (/\s/.test(u)) return '';
-    if (u.length > 400) return '';
+    if (u.length > 2000) return '';
     return u;
   }
 

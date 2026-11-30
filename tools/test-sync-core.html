@@ -65,6 +65,7 @@
     eq(S.normalizeUrl(''), '');
     eq(S.normalizeUrl('https://a b.com'), '');
     eq(S.normalizeUrl(null), '');
+    ok(S.normalizeUrl('https://script.google.com/macros/s/' + 'a'.repeat(600) + '/exec').length > 500, '긴 주소도 받아야 합니다');
     eq(S.looksLikeAppsScript('https://script.google.com/macros/s/A/exec'), true);
     eq(S.looksLikeAppsScript('https://example.com/x'), false);
   });
