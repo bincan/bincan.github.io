@@ -275,7 +275,8 @@ html[data-theme="dark"] .lids rect { fill: #a48cff; }
   position: absolute;
   z-index: 6;
   pointer-events: none;
-  max-width: 236px;
+  width: max-content;
+  max-width: min(236px, calc(100% - 24px));
   padding: 9px 13px;
   border-radius: 14px;
   background: var(--ink);
@@ -502,7 +503,7 @@ html[data-theme="dark"] .pill[data-status="rest"] { background: #122b1d; color: 
   .room-ico { width: 27px; height: 27px; margin-bottom: 3px; }
   .room-ico svg { width: 16px; height: 16px; }
   .sergio { width: 48px; height: 48px; }
-  .bubble { max-width: 212px; font-size: 12.2px; padding: 8px 11px; }
+  .bubble { max-width: min(212px, calc(100% - 24px)); font-size: 12.2px; padding: 8px 11px; }
   .plan-foot .hint { display: none; }
   .room:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
