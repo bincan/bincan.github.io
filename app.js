@@ -212,12 +212,12 @@
     var tail = Math.min(Math.max(anchor.x - bx + w / 2, 16), Math.max(16, w - 16));
     bubble.style.setProperty('--tail', tail + 'px');
 
-    var aboveTop = anchor.y - 40 - h;
-    if (aboveTop < 6) {
+    var bottomY = anchor.y - 40;
+    if (bottomY - h < 6) {
       bubble.classList.add('below');
       bubble.style.top = (anchor.y + 26) + 'px';
     } else {
-      bubble.style.top = aboveTop + 'px';
+      bubble.style.top = bottomY + 'px';
     }
 
     if (bubbleTimer) clearTimeout(bubbleTimer);
