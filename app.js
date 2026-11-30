@@ -365,8 +365,9 @@
   addForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var text = addText.value.trim();
-    if (!text) return;
-    state.todos.push({ id: uid(), text: text, time: addTime.value || '', done: false });
+    if (!text) { addText.focus(); return; }
+    var timeVal = /^\d{2}:\d{2}$/.test(addTime.value) ? addTime.value : '';
+    state.todos.push({ id: uid(), text: text, time: timeVal, done: false });
     addText.value = '';
     addTime.value = '';
     save();
