@@ -1,5 +1,6 @@
-/* 피클 비서실 서비스 워커 — 정적 파일을 캐시해 오프라인에서도 열립니다. */
-const CACHE = 'pickle-office-v1';
+/* 피클 비서실 서비스 워커
+   네트워크를 먼저 시도하고(최신 파일 반영), 실패하면 캐시로 엽니다(오프라인 지원). */
+const CACHE = 'pickle-office-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -31,17 +32,14 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached || caches.match('./index.html'));
-      return cached || network;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
   );
 });
