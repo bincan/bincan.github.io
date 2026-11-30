@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>피클 비서실 · 세르지오</title>
+<meta name="description" content="세르지오의 올인원 비서실 — 오피스 맵, 오늘의 일정과 할 일, 빠른 요청, 퀵 메모장." />
+<meta name="theme-color" content="#7c5cff" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="비서실" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<a class="skip" href="#board">현황판으로 바로가기</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M41 10 Q50 5 59 10 L89 87 Q92 93 86 93 L73 93 Q69 93 67 89 L50 61 L33 89 Q31 93 27 93 L14 93 Q8 93 11 87 Z"/></svg>
+    </span>
+    <div class="brand-text">
+      <h1>피클 비서실</h1>
+      <p>세르지오의 올인원 데스크</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button id="themeToggle" class="icon-btn" type="button" aria-label="다크 모드로 전환" title="테마 전환">
+      <span class="ico ico-moon" aria-hidden="true">◐</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ── 오피스 맵 ───────────────────────────────────────── -->
+  <section class="panel office-panel" aria-labelledby="officeTitle">
+    <div class="panel-head">
+      <div>
+        <h2 id="officeTitle">오피스 맵</h2>
+        <p class="panel-sub">방을 눌러 세르지오를 부르세요</p>
+      </div>
+      <div class="status-group" role="group" aria-label="세르지오 상태 바꾸기">
+        <button class="chip" type="button" data-status="idle">대기 중</button>
+        <button class="chip" type="button" data-status="focus">집중 작업</button>
+        <button class="chip" type="button" data-status="away">외근 중</button>
+        <button class="chip" type="button" data-status="rest">휴식</button>
+      </div>
+    </div>
+
+    <div class="plan" id="plan">
+      <div class="rooms" id="rooms">
+        <button class="room" type="button" data-room="work" aria-label="작업실로 이동">
+          <span class="room-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 19h16M6 19V9l6-4 6 4v10M9.5 19v-5h5v5"/></svg>
+          </span>
+          <span class="room-name">작업실</span>
+          <span class="room-meta" data-meta="work">할 일 정리</span>
+        </button>
+        <button class="room" type="button" data-room="schedule" aria-label="일정실로 이동">
+          <span class="room-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M8 3.5v4M16 3.5v4M3.5 10.5h17M8 14h3M13.5 14h3M8 17.5h3"/></svg>
+          </span>
+          <span class="room-name">일정실</span>
+          <span class="room-meta" data-meta="schedule">오늘 일정</span>
+        </button>
+        <button class="room" type="button" data-room="mail" aria-label="메일·소통실로 이동">
+          <span class="room-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 5.5 8-5.5"/></svg>
+          </span>
+          <span class="room-name">메일·소통실</span>
+          <span class="room-meta" data-meta="mail">메일 확인</span>
+        </button>
+        <button class="room" type="button" data-room="parcel" aria-label="배송·생활실로 이동">
+          <span class="room-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5z"/><path d="M3.5 8.5L12 13l8.5-4.5M12 13v7"/></svg>
+          </span>
+          <span class="room-name">배송·생활실</span>
+          <span class="room-meta" data-meta="parcel">배송 점검</span>
+        </button>
+        <button class="room" type="button" data-room="lounge" aria-label="휴게실로 이동">
+          <span class="room-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5h11a3 3 0 010 6H5a3 3 0 01-3-3v-1a2 2 0 012-2z"/><path d="M16 13.5h1.5a2.5 2.5 0 010 5H16M4 7.5c0-1.5 1.5-1.5 1.5-3M8.5 7.5c0-1.5 1.5-1.5 1.5-3M13 7.5c0-1.5 1.5-1.5 1.5-3"/></svg>
+          </span>
+          <span class="room-name">휴게실</span>
+          <span class="room-meta" data-meta="lounge">잠깐 휴식</span>
+        </button>
+      </div>
+
+      <div class="bubble" id="bubble" role="status" aria-live="polite" hidden></div>
+
+      <div class="sergio" id="sergio" aria-hidden="true">
+        <div class="sergio-inner">
+          <svg viewBox="0 0 100 100" class="sergio-svg">
+            <ellipse class="sergio-shadow" cx="50" cy="95" rx="27" ry="4"/>
+            <g class="sergio-body">
+              <path class="sergio-limb" d="M41 10 Q50 5 59 10 L89 87 Q92 93 86 93 L73 93 Q69 93 67 89 L50 61 L33 89 Q31 93 27 93 L14 93 Q8 93 11 87 Z"/>
+              <ellipse class="cheek" cx="33" cy="47" rx="5.4" ry="3.4"/>
+              <ellipse class="cheek" cx="67" cy="47" rx="5.4" ry="3.4"/>
+              <g class="eye"><ellipse cx="41" cy="37" rx="4.6" ry="5.6"/><circle class="glint" cx="39.4" cy="35" r="1.5"/></g>
+              <g class="eye"><ellipse cx="59" cy="37" rx="4.6" ry="5.6"/><circle class="glint" cx="57.4" cy="35" r="1.5"/></g>
+              <path class="mouth" d="M45 47 Q50 52.5 55 47"/>
+              <g class="lids">
+                <rect x="35" y="30" width="12" height="14" rx="6"/>
+                <rect x="53" y="30" width="12" height="14" rx="6"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <span class="away-tag" id="awayTag" hidden>외근 중</span>
+      </div>
+    </div>
+
+    <div class="plan-foot">
+      <span class="pill" id="statusPill" data-status="idle">대기 중</span>
+      <span class="where">위치 · <b id="whereText">작업실</b></span>
+      <span class="hint">방을 누르면 세르지오가 걸어갑니다</span>
+    </div>
+  </section>
+
+  <!-- ── 현황판 ─────────────────────────────────────────── -->
+  <div class="board" id="board">
+
+    <!-- 오늘의 일정 & 할 일 -->
+    <section class="panel" aria-labelledby="todoTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="todoTitle">오늘의 일정 &amp; 할 일</h2>
+          <p class="panel-sub" id="todayLabel">오늘</p>
+        </div>
+        <span class="counter" id="todoCounter">0 / 0</span>
+      </div>
+
+      <form class="add-row" id="addForm" autocomplete="off">
+        <input type="text" id="addText" class="field" placeholder="할 일이나 일정을 적어 두세요" maxlength="80" aria-label="할 일 또는 일정 내용" required />
+        <input type="time" id="addTime" class="field field-time" aria-label="시간 (선택)" />
+        <button class="btn-primary" type="submit">추가</button>
+      </form>
+
+      <ul class="todo-list" id="todoList"></ul>
+      <p class="empty" id="todoEmpty" hidden>아직 비어 있어요. 위에 한 줄 적어 보세요.</p>
+    </section>
+
+    <!-- 빠른 요청 도우미 -->
+    <section class="panel" aria-labelledby="promptTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="promptTitle">빠른 요청 도우미</h2>
+          <p class="panel-sub">누르면 문장이 복사돼요 · 피클 채팅에 붙여넣기</p>
+        </div>
+      </div>
+      <div class="prompt-grid" id="promptGrid"></div>
+      <p class="tiny">복사한 문장은 피클 채팅창에 붙여넣으면 바로 요청이 됩니다.</p>
+    </section>
+
+    <!-- 퀵 메모장 -->
+    <section class="panel" aria-labelledby="memoTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="memoTitle">비서실 퀵 메모장</h2>
+          <p class="panel-sub">입력하면 자동 저장돼요 <span class="save-dot" id="memoSave" aria-live="polite"></span></p>
+        </div>
+      </div>
+      <textarea id="memo" class="memo" rows="6" placeholder="떠오르는 생각, 다음에 물어볼 것, 아이디어…" aria-label="퀵 메모장"></textarea>
+      <div class="memo-tools">
+        <button class="btn-ghost" type="button" id="exportBtn">JSON 백업</button>
+        <button class="btn-ghost" type="button" id="importBtn">백업 불러오기</button>
+        <button class="btn-ghost danger" type="button" id="resetBtn">데이터 초기화</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
+      </div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <p>피클 비서실 · 세르지오 — 이 페이지의 일정·할 일·메모는 이 브라우저에만 저장됩니다.</p>
+    <p class="tiny">아이폰: 공유 → “홈 화면에 추가” 하면 앱처럼 열립니다.</p>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js" defer></script>
+</body>
+</html>
