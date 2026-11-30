@@ -169,6 +169,7 @@ button { font: inherit; color: inherit; }
 }
 @media (min-width: 641px) {
   .rooms { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .room:last-child:nth-child(odd) { grid-column: span 2; }
 }
 
 .room {
@@ -405,6 +406,9 @@ html[data-theme="dark"] .pill[data-status="rest"] { background: #122b1d; color: 
 /* ── 빠른 요청 ───────────────────────────────────────── */
 .prompt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 380px) { .prompt-grid { grid-template-columns: 1fr; } }
+@media (min-width: 880px) {
+  .board > section:nth-child(2) .prompt-grid { grid-template-columns: 1fr; }
+}
 
 .prompt {
   display: flex; align-items: center; gap: 8px;
