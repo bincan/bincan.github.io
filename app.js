@@ -184,8 +184,8 @@
     if (!animate) sergio.classList.add('no-anim');
     var planRect = plan.getBoundingClientRect();
     var rect = roomEl.getBoundingClientRect();
-    var x = rect.left - planRect.left + rect.width / 2;
-    var y = rect.top - planRect.top + rect.height - 28;
+    var x = rect.right - planRect.left - 28;
+    var y = rect.bottom - planRect.top - 18;
     sergio.style.left = x + 'px';
     sergio.style.top = y + 'px';
     if (!animate) {
@@ -207,6 +207,9 @@
     var half = Math.max(w / 2 + 6, 60);
     var bx = Math.min(Math.max(anchor.x, half), Math.max(half, anchor.planW - half));
     bubble.style.left = bx + 'px';
+
+    var tail = Math.min(Math.max(anchor.x - bx + w / 2, 16), Math.max(16, w - 16));
+    bubble.style.setProperty('--tail', tail + 'px');
 
     var aboveTop = anchor.y - 40 - h;
     if (aboveTop < 6) {
