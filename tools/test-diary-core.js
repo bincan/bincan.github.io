@@ -24,7 +24,6 @@
       ok(!!e, '씨앗 날짜가 있어야 합니다');
       eq(e.events.length, 1);
       eq(e.todos.length, 4);
-      eq(C.habitCount(e.habits), 0);
       ok(e.body.indexOf('여주 가남') >= 0, '브리핑 본문');
       ok(e.notes.indexOf('유기농업자재') >= 0, '메모');
     });
@@ -53,16 +52,6 @@
       var kinds = C.bodyLines('• 물\n\n보통 줄').map(function (l) { return l.kind; });
       eq(kinds, ['bullet', 'blank', 'para']);
       eq(C.bodyLines('• <b>날씨</b>')[0].html, '<b>날씨</b>');
-    });
-
-    test('습관 5개는 메모 한 줄씩으로 오간다', function () {
-      var h = { water: true, sleep: false, stretch: true, read: false, homefood: true };
-      var memo = C.habitsMemo('2026-12-01', h, '2026-12-01T01:00:00Z');
-      eq(memo.key, '습관 2026-12-01');
-      ok(memo.content.indexOf('💧 물 마시기 ✅') >= 0, '사람이 읽을 수 있어야 합니다');
-      eq(C.parseHabitsMemo(memo.content), h);
-      eq(C.parseHabitsMemo('관계없는 메모'), null);
-      eq(C.parseHabitsMemo(''), null);
     });
 
     test('브리핑·로그·메모는 한 행으로 오간다', function () {
@@ -96,15 +85,13 @@
       src.entries['2026-12-02'] = C.normalizeEntry('2026-12-02', {
         events: [{ id: 'e2', text: '내일 일정', updatedAt: '2026-12-02T00:00:00Z' }],
         todos: [{ id: 'x1', text: '내일 할 일', done: true, updatedAt: '2026-12-02T00:00:00Z' }],
-        habits: { water: true, read: true },
-        habitsAt: '2026-12-02T00:00:00Z',
         body: '내일 브리핑',
         bodyAt: '2026-12-02T00:00:00Z'
       });
 
       var pack = C.pushPayload(src, 7);
       ok(pack.rows.length >= 6, '할 일·일정 행');
-      ok(pack.memos.length >= 3, '습관·본문 메모');
+      ok(pack.memos.length >= 2, '본문 메모');
       eq(pack.days, 2);
 
       var dst = { version: 1, entries: {}, deletedIds: [] };
@@ -114,8 +101,6 @@
       eq(dst.entries['2026-12-02'].todos.length, 1);
       eq(dst.entries['2026-12-02'].todos[0].done, true);
       eq(dst.entries['2026-12-02'].events.length, 1);
-      eq(dst.entries['2026-12-02'].habits.water, true);
-      eq(dst.entries['2026-12-02'].habits.read, true);
       eq(dst.entries['2026-12-02'].body, '내일 브리핑');
       eq(dst.entries['2026-12-01'].todos.length, 4, '씨앗 날짜도 함께');
     });
@@ -131,31 +116,27 @@
       eq((dst.entries['2026-12-02'] || { todos: [] }).todos.length, 0);
     });
 
-    test('더 새로운 기록이 이긴다 (할 일·습관·본문)', function () {
+    test('더 새로운 기록이 이긴다 (할 일·본문)', function () {
       var src = C.defaultStore();
       src.entries['2026-12-02'] = C.normalizeEntry('2026-12-02', {
         todos: [{ id: 'x1', text: '시트 쪽', updatedAt: '2026-12-02T01:00:00Z' }],
-        habits: { water: true }, habitsAt: '2026-12-02T01:00:00Z',
         body: '시트 쪽 본문', bodyAt: '2026-12-02T01:00:00Z'
       });
       var pack = C.pushPayload(src, 7);
 
       var newer = { version: 1, entries: { '2026-12-02': C.normalizeEntry('2026-12-02', {
         todos: [{ id: 'x1', text: '화면 쪽', updatedAt: '2026-12-05T00:00:00Z' }],
-        habits: { sleep: true }, habitsAt: '2026-12-05T00:00:00Z',
         body: '화면 쪽 본문', bodyAt: '2026-12-05T00:00:00Z'
       }) }, deletedIds: [] };
       C.applyRemote(newer, pack.rows, pack.memos);
       eq(newer.entries['2026-12-02'].todos[0].text, '화면 쪽');
-      eq(newer.entries['2026-12-02'].habits.water, false);
-      eq(newer.entries['2026-12-02'].habits.sleep, true);
       eq(newer.entries['2026-12-02'].body, '화면 쪽 본문');
     });
 
     test('보낼 날짜 수를 줄이면 메모도 줄어든다', function () {
       var s = C.defaultStore();
       s.entries['2026-11-30'] = C.normalizeEntry('2026-11-30', {
-        body: '어제 브리핑', bodyAt: '2026-11-30T00:00:00Z', habits: { water: true }, habitsAt: '2026-11-30T00:00:00Z'
+        body: '어제 브리핑', bodyAt: '2026-11-30T00:00:00Z'
       });
       eq(C.pushPayload(s, 0).memos.length, 0);
       eq(C.pushPayload(s, 1).days, 1);

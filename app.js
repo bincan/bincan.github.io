@@ -904,8 +904,7 @@
   function isDiaryMemoKey(key) {
     var D = window.PickleDiaryCore;
     if (!D) return false;
-    var k = String(key || '');
-    return k.indexOf(D.HABIT_MEMO) === 0 || k.indexOf(D.DIARY_MEMO) === 0;
+    return String(key || '').indexOf(D.DIARY_MEMO) === 0;
   }
 
   function applyDiaryRemote(pack) {

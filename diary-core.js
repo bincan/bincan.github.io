@@ -9,17 +9,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  /* 하루 5가지 습관 — 순서를 바꾸면 기존 기록과 어긋나므로 뒤에만 덧붙입니다. */
-  var HABITS = [
-    { id: 'water', emoji: '💧', label: '물 마시기' },
-    { id: 'sleep', emoji: '🌙', label: '일찍 자기 / 취침 루틴' },
-    { id: 'stretch', emoji: '🏃', label: '스트레칭·걷기·운동하기' },
-    { id: 'read', emoji: '📖', label: '독서·공부 10~20분' },
-    { id: 'homefood', emoji: '🥗', label: '집밥·식단 챙기기' }
-  ];
-
   var DIARY_MEMO = '다이어리 ';
-  var HABIT_MEMO = '습관 ';
   var TODO_PREFIX = 'dg-';
   var EVENT_PREFIX = 'dv-';
   var SEED_DATE = '2026-12-01';
@@ -94,30 +84,6 @@
     return a > b;
   }
 
-  function emptyHabits() {
-    var o = {};
-    HABITS.forEach(function (h) { o[h.id] = false; });
-    return o;
-  }
-
-  function normalizeHabits(raw) {
-    var o = emptyHabits();
-    if (raw && typeof raw === 'object') {
-      HABITS.forEach(function (h) { o[h.id] = raw[h.id] === true; });
-    }
-    return o;
-  }
-
-  function habitCount(habits) {
-    var n = 0;
-    HABITS.forEach(function (h) { if (habits && habits[h.id]) n++; });
-    return n;
-  }
-
-  function hasHabits(habits) {
-    return habitCount(habits) > 0;
-  }
-
   /* ── 항목 정규화 ──────────────────────────────────── */
   function normalizeItem(raw, kind) {
     if (!raw || typeof raw !== 'object') return null;
@@ -152,11 +118,9 @@
       log: str(raw.log).slice(0, 4000),
       body: str(raw.body).slice(0, 8000),
       notes: str(raw.notes).slice(0, 4000),
-      habits: normalizeHabits(raw.habits),
       logAt: trim(str(raw.logAt)),
       bodyAt: trim(str(raw.bodyAt)),
       notesAt: trim(str(raw.notesAt)),
-      habitsAt: trim(str(raw.habitsAt)),
       textAt: trim(str(raw.textAt))
     };
   }
@@ -210,8 +174,7 @@
 
   function entryIsEmpty(entry) {
     return !entry.events.length && !entry.todos.length &&
-      !trim(entry.log) && !trim(entry.body) && !trim(entry.notes) &&
-      !trim(entry.habitsAt);
+      !trim(entry.log) && !trim(entry.body) && !trim(entry.notes);
   }
 
   /* ── 화면용 HTML (허용한 태그만 되살립니다) ──────────
@@ -313,29 +276,6 @@
   }
 
   /* ── 시트 주고받기: 메모 탭 ───────────────────────── */
-  function habitsMemo(date, habits, at) {
-    var lines = HABITS.map(function (h) {
-      return h.emoji + ' ' + h.label + ' ' + (habits && habits[h.id] ? '✅' : '⬜');
-    });
-    return { key: HABIT_MEMO + date, content: lines.join('\n'), updated_at: str(at) };
-  }
-
-  function parseHabitsMemo(content) {
-    var text = String(content || '');
-    if (!text) return null;
-    var found = false;
-    var out = emptyHabits();
-    HABITS.forEach(function (h) {
-      var re = new RegExp(h.emoji + '\\s*' + h.label.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '\\s*(\\S+)?');
-      var m = text.match(re);
-      if (m) {
-        found = true;
-        out[h.id] = (m[1] || '').indexOf('✅') >= 0;
-      }
-    });
-    return found ? out : null;
-  }
-
   function entryTextContent(entry) {
     return [
       '--- LOG ---', str(entry.log),
@@ -391,9 +331,6 @@
     dates.slice(0, limit).forEach(function (date) {
       var e = store.entries[date];
       if (!e || entryIsEmpty(e)) return;
-      if (hasHabits(e.habits) || trim(e.habitsAt)) {
-        memos.push(habitsMemo(date, e.habits, e.habitsAt));
-      }
       var textMemo = entryMemo(e);
       if (textMemo) memos.push(textMemo);
       days++;
@@ -444,21 +381,6 @@
       if (!memo || typeof memo.key !== 'string') return;
       var at = trim(str(memo.updated_at));
 
-      if (memo.key.indexOf(HABIT_MEMO) === 0) {
-        var hd = trim(memo.key.slice(HABIT_MEMO.length));
-        if (!isYmd(hd)) return;
-        var parsedHabits = parseHabitsMemo(memo.content);
-        if (!parsedHabits) return;
-        var he = getEntry(store, hd);
-        if (isNewer(at, he.habitsAt)) {
-          he.habits = parsedHabits;
-          he.habitsAt = at || he.habitsAt || '';
-          counts.memos++;
-          touched[hd] = true;
-        }
-        return;
-      }
-
       if (memo.key.indexOf(DIARY_MEMO) === 0) {
         var dd = trim(memo.key.slice(DIARY_MEMO.length));
         if (!isYmd(dd)) return;
@@ -478,10 +400,8 @@
   }
 
   return {
-    HABITS: HABITS,
     SEED_DATE: SEED_DATE,
     DIARY_MEMO: DIARY_MEMO,
-    HABIT_MEMO: HABIT_MEMO,
     TODO_PREFIX: TODO_PREFIX,
     EVENT_PREFIX: EVENT_PREFIX,
     pad2: pad2,
@@ -494,10 +414,6 @@
     str: str,
     trim: trim,
     isNewer: isNewer,
-    emptyHabits: emptyHabits,
-    normalizeHabits: normalizeHabits,
-    habitCount: habitCount,
-    hasHabits: hasHabits,
     normalizeEntry: normalizeEntry,
     emptyEntry: emptyEntry,
     seedEntry: seedEntry,
@@ -511,8 +427,6 @@
     rowFromItem: rowFromItem,
     isDiaryRow: isDiaryRow,
     itemDate: itemDate,
-    habitsMemo: habitsMemo,
-    parseHabitsMemo: parseHabitsMemo,
     entryTextContent: entryTextContent,
     entryMemo: entryMemo,
     parseDiaryMemo: parseDiaryMemo,

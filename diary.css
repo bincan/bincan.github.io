@@ -200,36 +200,6 @@ html[data-theme="dark"] .paper {
   transform: rotate(42deg);
 }
 
-/* 습관 체크 네모 */
-.h-check {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  margin: 4px 0 0;
-  padding: 0;
-  border: 1.3px solid var(--p-mute);
-  border-radius: 3px;
-  background: transparent;
-  cursor: pointer;
-  position: relative;
-  transition: background-color .16s ease, border-color .16s ease, transform .12s ease;
-}
-.h-check:hover { border-color: var(--p-accent); }
-.h-check:active { transform: scale(.9); }
-.h-check:focus-visible { outline: 1px dotted var(--p-accent); outline-offset: 3px; }
-.h-check[aria-checked="true"] { background: var(--p-accent); border-color: var(--p-accent); }
-.h-check[aria-checked="true"]::after {
-  content: "";
-  position: absolute;
-  left: 4.6px;
-  top: 1.4px;
-  width: 4px;
-  height: 8px;
-  border: solid var(--p-bg);
-  border-width: 0 1.6px 1.6px 0;
-  transform: rotate(42deg);
-}
-
 /* 지우기 (마우스 올리면 보임) */
 .paper-del {
   flex: 0 0 auto;
@@ -355,31 +325,6 @@ html[data-theme="dark"] .paper {
 .paper-form-actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .paper-hint { margin-left: auto; font-size: 10.5px; color: var(--p-mute); }
 
-/* ── 습관 체크 ───────────────────────────────────────── */
-.habit-block { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--p-line); }
-.habit-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--p-ink-2);
-  letter-spacing: -.005em;
-}
-.h-count {
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .1em;
-  color: var(--p-mute);
-}
-.habit-list { list-style: none; margin: 8px 0 0; padding: 0; }
-.habit { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0; }
-.habit-emoji { flex: 0 0 20px; text-align: center; font-size: 12.5px; line-height: 1.9; }
-.habit-label { font-size: 13.5px; line-height: 1.7; color: var(--p-ink-2); word-break: break-word; }
-.habit.is-on .habit-label { color: var(--p-mute); text-decoration: line-through; text-decoration-color: var(--p-line); }
-
 /* ── NOTES · 연도 ────────────────────────────────────── */
 .paper-notes .paper-notetext { margin-top: 2px; }
 .paper-year {
@@ -402,7 +347,6 @@ html[data-theme="dark"] .paper {
   .paper-navbtn { font-size: 9.5px; letter-spacing: .12em; }
   .ev-text, .td-text { font-size: 14px; }
   .b-para, .b-bullet { font-size: 13.5px; line-height: 1.85; }
-  .habit-label { font-size: 13px; }
   .paper-todo { margin-bottom: 20px; }
 }
 

@@ -81,9 +81,6 @@
   var bodyInput = $('#bodyInput');
   var bodyCancel = $('#bodyCancel');
 
-  var habitList = $('#habitList');
-  var habitCount = $('#habitCount');
-
   var noteText = $('#noteText');
   var noteAdd = $('#noteAdd');
 
@@ -157,56 +154,6 @@
     });
   }
 
-  function paintHabit(btn, on) {
-    btn.setAttribute('aria-checked', on ? 'true' : 'false');
-    btn.classList.toggle('is-on', on);
-    var row = btn.closest('.habit');
-    if (row) row.classList.toggle('is-on', on);
-  }
-
-  function updateHabitCount(e) {
-    if (!habitCount) return;
-    habitCount.textContent = Core.habitCount(e.habits) + ' / ' + Core.HABITS.length;
-  }
-
-  function renderHabits(e) {
-    habitList.innerHTML = '';
-    Core.HABITS.forEach(function (h) {
-      var li = document.createElement('li');
-      li.className = 'habit' + (e.habits[h.id] ? ' is-on' : '');
-
-      var check = document.createElement('button');
-      check.type = 'button';
-      check.className = 'h-check';
-      check.setAttribute('role', 'checkbox');
-      check.setAttribute('aria-checked', e.habits[h.id] ? 'true' : 'false');
-      check.setAttribute('aria-label', h.label + ' 체크');
-      check.addEventListener('click', function () {
-        var cur = entry();
-        cur.habits[h.id] = !cur.habits[h.id];
-        cur.habitsAt = nowIso();
-        saveNow();
-        paintHabit(check, cur.habits[h.id]);
-        updateHabitCount(cur);
-      });
-
-      var emoji = document.createElement('span');
-      emoji.className = 'habit-emoji';
-      emoji.setAttribute('aria-hidden', 'true');
-      emoji.textContent = h.emoji;
-
-      var label = document.createElement('span');
-      label.className = 'habit-label';
-      label.textContent = h.label;
-
-      li.appendChild(check);
-      li.appendChild(emoji);
-      li.appendChild(label);
-      habitList.appendChild(li);
-    });
-    updateHabitCount(e);
-  }
-
   function renderBody(e) {
     var lines = Core.bodyLines(e.body);
     var html = '';
@@ -240,7 +187,6 @@
 
     renderEvents(e);
     renderTodos(e);
-    renderHabits(e);
     renderBody(e);
 
     if (document.activeElement !== logText) logText.value = e.log;
