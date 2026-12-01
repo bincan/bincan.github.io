@@ -531,6 +531,43 @@
     }, 500);
   });
 
+  /* ── 화면 전환 (비서실 / 다이어리 북) ─────────────── */
+  var viewEls = { office: $('#viewOffice'), diary: $('#viewDiary') };
+  var viewBtns = $$('.viewtab');
+
+  function setView(name, remember) {
+    if (!viewEls[name]) name = 'office';
+
+    Object.keys(viewEls).forEach(function (key) {
+      if (viewEls[key]) viewEls[key].hidden = key !== name;
+    });
+
+    viewBtns.forEach(function (btn) {
+      var on = btn.getAttribute('data-view') === name;
+      if (on) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+
+    if (window.PickleDiary) {
+      if (name === 'diary') window.PickleDiary.show();
+      else window.PickleDiary.hide();
+    }
+
+    if (name === 'office') placeCharacter(state.room, false);
+
+    if (remember && history.replaceState) {
+      try { history.replaceState(null, '', name === 'diary' ? '#diary' : '#office'); } catch (e) {}
+    }
+  }
+
+  viewBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () { setView(btn.getAttribute('data-view'), true); });
+  });
+
+  window.addEventListener('hashchange', function () {
+    setView(location.hash === '#diary' ? 'diary' : 'office', false);
+  });
+
   /* ── 백업 / 초기화 ───────────────────────────────── */
   function stamp() {
     var d = new Date();
@@ -541,9 +578,10 @@
   $('#exportBtn').addEventListener('click', function () {
     var payload = JSON.stringify({
       app: 'pickle-office',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
-      data: state
+      data: state,
+      diary: window.PickleDiary ? window.PickleDiary.getStore() : null
     }, null, 2);
 
     var blob = new Blob([payload], { type: 'application/json' });
@@ -569,7 +607,8 @@
         var parsed = JSON.parse(String(reader.result));
         var data = parsed && parsed.data ? parsed.data : parsed;
         if (!data || !Array.isArray(data.todos)) throw new Error('bad file');
-        if (!confirm('백업 파일의 내용으로 지금 데이터를 바꿀까요?')) return;
+        var diaryBackup = parsed && parsed.diary ? parsed.diary : (data && data.diary ? data.diary : null);
+        if (!confirm('백업 파일의 내용으로 지금 데이터를 바꿀까요?' + (diaryBackup ? ' 다이어리 북 기록도 함께 바뀝니다.' : ''))) return;
         state = {
           todos: data.todos.filter(validTodo).map(normalizeTodo),
           memo: typeof data.memo === 'string' ? data.memo : '',
@@ -582,6 +621,7 @@
         };
         save();
         memo.value = state.memo;
+        if (diaryBackup && window.PickleDiary) window.PickleDiary.applyImport(diaryBackup);
         applyTheme(state.theme);
         renderTodos();
         renderSync();
@@ -598,7 +638,7 @@
   });
 
   $('#resetBtn').addEventListener('click', function () {
-    if (!confirm('일정·할 일·메모·설정을 모두 지우고 처음 상태로 되돌릴까요? 되돌릴 수 없어요.')) return;
+    if (!confirm('비서실의 일정·할 일·메모·설정을 모두 지우고 처음 상태로 되돌릴까요? 다이어리 북 기록은 그대로 둡니다. 되돌릴 수 없어요.')) return;
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     state = defaultState();
     state.theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
@@ -828,49 +868,110 @@
       var env = Core.parseEnvelope(raw);
       if (!env.ok) throw new Error(env.error);
 
-      var remote = (env.envelope.todos || []).map(Core.remoteTodo).filter(Boolean);
+      var remoteAll = (env.envelope.todos || []).map(Core.remoteTodo).filter(Boolean);
+      var remote = remoteAll.filter(function (t) { return !isDiaryRow(t); });
       var merged = Core.mergeTodos(state.todos, remote, state.deletedIds);
       var memoPick = Core.pickMemos(env.envelope.memos, state.memo, state.memoUpdatedAt);
+      var otherMemos = memoPick.others.filter(function (m) { return !isDiaryMemoKey(m.key); });
+      var diaryGot = applyDiaryRemote({ rows: remoteAll, memos: env.envelope.memos });
 
       state.todos = merged.todos;
-      state.syncedMemos = memoPick.others;
+      state.syncedMemos = otherMemos;
       state.memo = memoPick.memo;
       state.memoUpdatedAt = memoPick.memoUpdatedAt;
       memo.value = state.memo;
       save();
       renderTodos();
 
-      return { added: merged.added, updated: merged.updated, memos: memoPick.others.length };
-    });
-  }
-
-  function pushOnce() {
-    var now = nowIso();
-    var list = state.todos.filter(function (t) {
-      return SAMPLE_TEXTS.indexOf(t.text) < 0 || !!t.updatedAt;
-    });
-    var payload = {
-      todos: Core.pushTodos(list, now, state.deletedIds),
-      memos: Core.pushMemos(state.memo, now)
-    };
-    var url = Core.buildUrl(syncCfg.url, 'push', payload);
-
-    if (url.length > 7500) {
-      return Promise.reject(new Error('한 번에 보낼 수 있는 양을 넘었어요. 퀵 메모장을 조금 줄여 주세요.'));
-    }
-
-    return requestJson(url).then(function (raw) {
-      var env = Core.parseEnvelope(raw);
-      if (!env.ok) throw new Error(env.error);
       return {
-        todos: Number(env.envelope.writtenTodos) || 0,
-        memos: Number(env.envelope.writtenMemos) || 0
+        added: merged.added,
+        updated: merged.updated,
+        memos: otherMemos.length,
+        diaryDays: diaryGot.days || 0,
+        diaryItems: diaryGot.items || 0
       };
     });
   }
 
-  function friendlyError(err) {
-    var msg = err && err.message ? String(err.message) : '알 수 없는 오류';
+  /* ── 다이어리 북 ↔ 시트 ────────────────────────────
+     다이어리 일정·할 일은 시트 '할 일' 탭에 dg-/dv- 아이디로,
+     습관·본문은 '메모' 탭에 '습관 날짜'·'다이어리 날짜' 행으로 오갑니다. */
+  function isDiaryRow(t) {
+    return !!(window.PickleDiaryCore && window.PickleDiaryCore.isDiaryRow(t));
+  }
+
+  /* 다이어리를 실어 나르는 메모 행은 '시트 메모' 목록에 보이지 않게 합니다 */
+  function isDiaryMemoKey(key) {
+    var D = window.PickleDiaryCore;
+    if (!D) return false;
+    var k = String(key || '');
+    return k.indexOf(D.HABIT_MEMO) === 0 || k.indexOf(D.DIARY_MEMO) === 0;
+  }
+
+  function applyDiaryRemote(pack) {
+    if (!window.PickleDiary) return { items: 0, memos: 0, days: 0 };
+    try {
+      return window.PickleDiary.applyRemote(pack.rows, pack.memos);
+    } catch (e) {
+      return { items: 0, memos: 0, days: 0 }; /* 다이어리 오류로 비서실 동기화를 막지 않습니다 */
+    }
+  }
+
+  /* 주소 길이(약 7,500자) 안에 들어오도록 다이어리는 최근 7일 → 3일 → 1일 → 0일 순으로 줄입니다. */
+  var DIARY_WINDOWS = [7, 3, 1, 0];
+
+  function buildPush(now) {
+    var list = state.todos.filter(function (t) {
+      return SAMPLE_TEXTS.indexOf(t.text) < 0 || !!t.updatedAt;
+    });
+    var officeRows = Core.pushTodos(list, now, state.deletedIds);
+    var officeMemos = Core.pushMemos(state.memo, now);
+
+    if (!window.PickleDiary) {
+      return { payload: { todos: officeRows, memos: officeMemos }, diaryDays: 0 };
+    }
+
+    for (var i = 0; i < DIARY_WINDOWS.length; i++) {
+      var diary = window.PickleDiary.pushPayload(DIARY_WINDOWS[i]);
+      var payload = {
+        todos: officeRows.concat(diary.rows || []),
+        memos: officeMemos.concat(diary.memos || [])
+      };
+      var url = Core.buildUrl(syncCfg.url, 'push', payload);
+      if (url.length <= 7500) {
+        return { payload: payload, diaryDays: diary.days || 0, diaryRows: (diary.rows || []).length };
+      }
+    }
+
+    throw new Error('한 번에 보낼 수 있는 양을 넘었어요. 퀵 메모장을 조금 줄여 주세요.');
+  }
+
+  function pushOnce() {
+    var now = nowIso();
+    var built;
+    try {
+      built = buildPush(now);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+
+    return requestJson(Core.buildUrl(syncCfg.url, 'push', built.payload)).then(function (raw) {
+      var env = Core.parseEnvelope(raw);
+      if (!env.ok) throw new Error(env.error);
+      return {
+        todos: Number(env.envelope.writtenTodos) || 0,
+        memos: Number(env.envelope.writtenMemos) || 0,
+        diaryDays: built.diaryDays || 0
+      };
+    });
+  }
+
+  function diaryNote(r) {
+    if (!r || !r.diaryDays) return '';
+    return ' · 다이어리 ' + r.diaryDays + '일' + (r.diaryItems ? ' ' + r.diaryItems + '건' : '');
+  }
+
+  function friendlyError(err) {    var msg = err && err.message ? String(err.message) : '알 수 없는 오류';
     if (/Failed to fetch|NetworkError|Load failed|연결할 수 없|시간이 초과/i.test(msg)) {
       return '시트에 연결하지 못했어요. 주소가 맞는지, 배포 액세스가 “모든 사용자”인지 확인해 주세요.';
     }
@@ -889,17 +990,20 @@
     var job;
     if (kind === 'pull') {
       job = pullOnce().then(function (r) {
-        return '시트에서 받았어요 · 새 할 일 ' + r.added + '개, 갱신 ' + r.updated + '개, 메모 ' + r.memos + '개';
+        return '시트에서 받았어요 · 새 할 일 ' + r.added + '개, 갱신 ' + r.updated + '개, 메모 ' + r.memos + '개' + diaryNote(r);
       });
     } else if (kind === 'push') {
       job = pushOnce().then(function (r) {
-        return '시트로 보냈어요 · 할 일 ' + r.todos + '개' + (r.memos ? ', 메모 ' + r.memos + '개' : '');
+        return '시트로 보냈어요 · 할 일 ' + r.todos + '개' + (r.memos ? ', 메모 ' + r.memos + '개' : '') +
+          (r.diaryDays ? ', 다이어리 ' + r.diaryDays + '일' : '');
       });
     } else {
       job = pullOnce().then(function (r) {
-        var got = '받음 · 새 ' + r.added + ' / 갱신 ' + r.updated + ' / 메모 ' + r.memos;
+        var got = '받음 · 새 ' + r.added + ' / 갱신 ' + r.updated + ' / 메모 ' + r.memos + diaryNote(r);
         return pushOnce().then(function (p) {
-          return '동기화 완료 · ' + got + ' | 보냄 · 할 일 ' + p.todos + '개' + (p.memos ? ', 메모 ' + p.memos + '개' : '');
+          return '동기화 완료 · ' + got + ' | 보냄 · 할 일 ' + p.todos + '개' +
+            (p.memos ? ', 메모 ' + p.memos + '개' : '') +
+            (p.diaryDays ? ', 다이어리 ' + p.diaryDays + '일' : '');
         });
       });
     }
@@ -1021,7 +1125,8 @@
   renderSync();
   setStatus(state.status);
   placeCharacter(state.room, false);
-  if (state.status === 'idle' || state.status === 'focus' || state.status === 'rest') {
+  setView(location.hash === '#diary' ? 'diary' : 'office', false);
+  if (!viewEls.office.hidden && (state.status === 'idle' || state.status === 'focus' || state.status === 'rest')) {
     setTimeout(function () {
       showBubble(STATUS[state.status].greeting || ROOMS[state.room].say(state),
         placeCharacter(state.room, false));

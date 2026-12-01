@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>diary-core.js 테스트 · 피클 비서실</title>
+<style>
+  body { font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+         background: #f7f4ec; color: #322f29; margin: 0; padding: 20px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  #sum { font-weight: 800; margin-bottom: 14px; }
+  #sum.ok { color: #1f7a45; }
+  #sum.ng { color: #d53f60; }
+  ol { padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  li.ok::marker { color: #35b26a; }
+  li.ng { color: #d53f60; font-weight: 700; }
+  pre { background: #fff; border: 1px solid #ded7c5; border-radius: 10px;
+        padding: 10px; overflow: auto; font-size: 12px; }
+  a { color: #7d6a4c; }
+</style>
+</head>
+<body>
+<h1>diary-core.js 테스트</h1>
+<p id="sum">실행 중…</p>
+<ol id="log"></ol>
+<pre id="detail" hidden></pre>
+<p><a href="../index.html#diary">← 다이어리 북으로</a></p>
+
+<script src="../diary-core.js"></script>
+<script src="./test-diary-core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var log = document.getElementById('log');
+  var sum = document.getElementById('sum');
+  var detail = document.getElementById('detail');
+  var pass = 0, fail = 0;
+
+  function eq(actual, expected, msg) {
+    var a = JSON.stringify(actual), b = JSON.stringify(expected);
+    if (a !== b) throw new Error((msg || 'eq') + ' — 기대 ' + b + ' / 실제 ' + a);
+  }
+  function ok(actual, msg) {
+    if (!actual) throw new Error(msg || 'true 여야 합니다');
+  }
+  function test(name, fn) {
+    var li = document.createElement('li');
+    try {
+      fn();
+      li.className = 'ok';
+      li.textContent = name;
+      pass++;
+    } catch (err) {
+      li.className = 'ng';
+      li.textContent = name + ' — ' + (err && err.message ? err.message : err);
+      detail.hidden = false;
+      detail.textContent += name + '\n' + (err && err.stack ? err.stack : '') + '\n\n';
+      fail++;
+    }
+    log.appendChild(li);
+  }
+
+  try {
+    window.PickleDiaryTests(window.PickleDiaryCore, { test: test, eq: eq, ok: ok });
+  } catch (err) {
+    test('테스트 실행', function () { throw err; });
+  }
+
+  sum.textContent = pass + ' 통과 · ' + fail + ' 실패';
+  sum.className = fail ? 'ng' : 'ok';
+})();
+</script>
+</body>
+</html>

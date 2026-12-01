@@ -105,6 +105,40 @@ button { font: inherit; color: inherit; }
   display: flex; flex-direction: column; gap: 14px;
 }
 
+/* ── 화면 탭 (비서실 / 다이어리 북) ─────────────────── */
+.viewtabs {
+  align-self: center;
+  max-width: 100%;
+  display: flex; gap: 4px;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+.viewtab {
+  border: none; background: transparent;
+  color: var(--ink-2);
+  font: inherit; font-size: 13px; font-weight: 800;
+  padding: 9px 18px; border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .18s ease, color .18s ease, transform .14s ease;
+}
+.viewtab:active { transform: scale(.97); }
+.viewtab[aria-current="page"] {
+  background: var(--purple); color: #fff;
+  box-shadow: 0 10px 20px -14px rgba(124, 92, 255, 1);
+}
+.viewtab:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+
+.view { display: flex; flex-direction: column; gap: 14px; }
+.view[hidden] { display: none !important; }
+
+@media (max-width: 400px) {
+  .viewtab { padding: 8px 14px; font-size: 12.5px; }
+}
+
 .panel {
   background: var(--card);
   border: 1px solid var(--line);
